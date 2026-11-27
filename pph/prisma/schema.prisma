@@ -1,0 +1,97 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
+
+enum Priority { LOW MEDIUM HIGH URGENT }
+enum TaskStatus { NOT_STARTED IN_PROGRESS WAITING COMPLETED CANCELLED }
+enum GoalType { DAILY WEEKLY MONTHLY YEARLY LONG_TERM LIFE }
+enum ProjectStatus { PLANNING ACTIVE ON_HOLD COMPLETED CANCELLED }
+enum SessionType { POMODORO SHORT_BREAK LONG_BREAK CUSTOM }
+
+model WorkspaceAuth {
+  id             Int       @id @default(1)
+  passwordHash   String
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Project {
+  id              String        @id @default(cuid())
+  name            String
+  objective       String?
+  category        String?
+  deadline        DateTime?
+  status          ProjectStatus @default(PLANNING)
+  estimatedBudget Decimal       @default(0) @db.Decimal(15, 2)
+  actualBudget    Decimal       @default(0) @db.Decimal(15, 2)
+  tasks           Task[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Task {
+  id                String         @id @default(cuid())
+  title             String
+  description       String?
+  category          String?
+  startDate         DateTime?
+  deadline          DateTime?
+  priority          Priority       @default(MEDIUM)
+  status            TaskStatus     @default(NOT_STARTED)
+  estimatedDuration Int?           // menit
+  actualDuration    Int            @default(0) // menit
+  isTopFocus        Boolean        @default(false)
+  completedAt       DateTime?
+  projectId         String?
+  project           Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  sessions          FocusSession[]
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  @@index([status]) @@index([deadline]) @@index([projectId])
+}
+
+model Goal {
+  id        String   @id @default(cuid())
+  title     String
+  type      GoalType @default(MONTHLY)
+  target    Float    @default(100)
+  current   Float    @default(0)
+  unit      String?
+  deadline  DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Habit {
+  id        String     @id @default(cuid())
+  name      String
+  archived  Boolean    @default(false)
+  logs      HabitLog[]
+  createdAt DateTime   @default(now())
+}
+
+model HabitLog {
+  id      String @id @default(cuid())
+  habitId String
+  habit   Habit  @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  date    String // YYYY-MM-DD (Asia/Jakarta)
+  @@unique([habitId, date])
+}
+
+model FocusSession {
+  id        String      @id @default(cuid())
+  type      SessionType @default(POMODORO)
+  minutes   Int
+  taskId    String?
+  task      Task?       @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  startedAt DateTime
+  endedAt   DateTime    @default(now())
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  title     String?
+  content   String
+  createdAt DateTime @default(now())
+}
